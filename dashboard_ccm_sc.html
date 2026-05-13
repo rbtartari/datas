@@ -1,0 +1,262 @@
+
+<h2 class="sr-only">Dashboard de prazos de entrega CCM para 44 cidades de Santa Catarina. Cálculo automático de dias úteis excluindo sábados, domingos e feriados nacionais.</h2>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.hdr{padding:1.2rem 0 0.5rem;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.hdr h1{font-size:18px;font-weight:500;color:var(--color-text-primary)}
+.hdr p{font-size:12px;color:var(--color-text-secondary);margin-top:3px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0.75rem 0 0.9rem}
+input,select{height:34px;font-size:13px;padding:0 10px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-tertiary);background:var(--color-background-primary);color:var(--color-text-primary)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:1rem}
+.card{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:0.7rem 0.9rem}
+.card .lbl{font-size:11px;color:var(--color-text-secondary);margin-bottom:4px}
+.card .val{font-size:22px;font-weight:500;color:var(--color-text-primary)}
+.card .sub{font-size:10px;color:var(--color-text-tertiary);margin-top:2px}
+.tbl-wrap{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+thead th{padding:8px 10px;text-align:left;font-weight:500;font-size:11px;color:var(--color-text-secondary);background:var(--color-background-secondary);border-bottom:0.5px solid var(--color-border-tertiary);cursor:pointer;user-select:none;white-space:nowrap}
+thead th:hover{color:var(--color-text-primary)}
+tbody td{padding:7px 10px;color:var(--color-text-primary);border-bottom:0.5px solid var(--color-border-tertiary);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--color-background-secondary)}
+.badge{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px}
+.g{background:#EAF3DE;color:#3B6D11}
+.a{background:#FAEEDA;color:#854F0B}
+.r{background:#FCEBEB;color:#A32D2D}
+.b{background:#E6F1FB;color:#185FA5}
+.gr{background:#F1EFE8;color:#5F5E5A}
+.p{background:#EEEDFE;color:#3C3489}
+.bar-w{height:5px;background:var(--color-background-secondary);border-radius:3px;overflow:hidden;margin-top:4px;min-width:60px}
+.bar-f{height:100%;border-radius:3px}
+.info-box{margin-top:0.9rem;padding:0.65rem 0.9rem;background:var(--color-background-secondary);border-radius:var(--border-radius-md);font-size:11px;color:var(--color-text-secondary)}
+</style>
+
+<div class="hdr">
+  <div>
+    <h1><i class="ti ti-map-pin" aria-hidden="true" style="font-size:16px;vertical-align:-2px;margin-right:6px;color:#185FA5"></i>CCM · Prazos de entrega — Santa Catarina</h1>
+    <p id="date-info">Carregando...</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <label style="font-size:12px;color:var(--color-text-secondary)">Data de envio:</label>
+    <input type="date" id="inp-date" onchange="refresh()" style="height:32px;font-size:12px" />
+  </div>
+</div>
+
+<div class="toolbar">
+  <input type="text" id="inp-search" placeholder="Buscar cidade..." oninput="render()" style="width:180px" />
+  <select id="sel-dias" onchange="render()">
+    <option value="0">Todos os prazos</option>
+    <option value="1">1 dia útil</option>
+    <option value="3">Até 3 dias</option>
+    <option value="4">Até 4 dias</option>
+    <option value="5">Até 5 dias</option>
+    <option value="6">Até 6 dias</option>
+    <option value="7">7 dias</option>
+  </select>
+  <select id="sel-sort" onchange="render()">
+    <option value="dias-asc">Menor prazo primeiro</option>
+    <option value="dias-desc">Maior prazo primeiro</option>
+    <option value="nome-asc">Nome A → Z</option>
+    <option value="nome-desc">Nome Z → A</option>
+    <option value="data-asc">Entrega mais próxima</option>
+  </select>
+  <span id="ct" style="font-size:12px;color:var(--color-text-tertiary)"></span>
+</div>
+
+<div class="cards">
+  <div class="card"><div class="lbl">Total de cidades</div><div class="val">44</div><div class="sub">sul de SC</div></div>
+  <div class="card"><div class="lbl">Entrega expressa</div><div class="val b" id="s1" style="font-size:22px">—</div><div class="sub">1 dia útil</div></div>
+  <div class="card"><div class="lbl">Até 3 dias úteis</div><div class="val g" id="s3" style="font-size:22px">—</div><div class="sub">cidades</div></div>
+  <div class="card"><div class="lbl">4 a 5 dias úteis</div><div class="val a" id="s5" style="font-size:22px">—</div><div class="sub">cidades</div></div>
+  <div class="card"><div class="lbl">6 a 7 dias úteis</div><div class="val r" id="s7" style="font-size:22px">—</div><div class="sub">cidades</div></div>
+  <div class="card"><div class="lbl">Próxima entrega</div><div class="val" id="snext" style="font-size:15px;margin-top:2px">—</div><div class="sub" id="snext-city"></div></div>
+</div>
+
+<div class="tbl-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th style="width:28%" onclick="toggleSort('nome')">Cidade <span id="sort-nome"></span></th>
+        <th style="width:8%;text-align:center" onclick="toggleSort('dias')">Dias <span id="sort-dias">▲</span></th>
+        <th style="width:16%">Previsão entrega</th>
+        <th style="width:11%;text-align:center">Prazo</th>
+        <th style="width:13%;text-align:center">Faixa</th>
+        <th style="width:24%">Progresso</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<div class="info-box">
+  <strong style="color:var(--color-text-primary);font-weight:500">Feriados nacionais considerados:</strong>
+  Confraternização (1/jan), Carnaval (ter+qua móveis), Tiradentes (21/abr), Trabalho (1/mai), Corpus Christi (móvel), Independência (7/set), Aparecida (12/out), Finados (2/nov), Proclamação (15/nov), Natal (25/dez).
+</div>
+
+<script>
+const CITIES=[
+  {nome:"Ararangua",dias:5},{nome:"Armazem",dias:5},{nome:"Balneario Arroio Do Silva",dias:5},
+  {nome:"Balneario Gaivota",dias:5},{nome:"Balneario Rincao",dias:6},{nome:"Braco Do Norte",dias:5},
+  {nome:"Capivari De Baixo",dias:5},{nome:"Cocal Do Sul",dias:4},{nome:"Criciuma",dias:1},
+  {nome:"Ermo",dias:5},{nome:"Forquilhinha",dias:3},{nome:"Garopaba",dias:7},
+  {nome:"Grao Para",dias:6},{nome:"Gravatal",dias:5},{nome:"Icara",dias:3},
+  {nome:"Imbituba",dias:7},{nome:"Jacinto Machado",dias:6},{nome:"Jaguaruna",dias:4},
+  {nome:"Laguna",dias:7},{nome:"Lauro Muller",dias:6},{nome:"Maracaja",dias:5},
+  {nome:"Meleiro",dias:5},{nome:"Morro Da Fumaca",dias:3},{nome:"Morro Grande",dias:7},
+  {nome:"Nova Veneza",dias:3},{nome:"Orleans",dias:5},{nome:"Passo De Torres",dias:7},
+  {nome:"Pedras Grandes",dias:6},{nome:"Praia Grande",dias:7},{nome:"Rio Fortuna",dias:6},
+  {nome:"Sangao",dias:3},{nome:"Santa Rosa De Lima",dias:7},{nome:"Santa Rosa Do Sul",dias:5},
+  {nome:"Sao Joao Do Sul",dias:6},{nome:"Sao Ludgero",dias:5},{nome:"Sao Martinho",dias:6},
+  {nome:"Sideropolis",dias:3},{nome:"Sombrio",dias:5},{nome:"Timbe Do Sul",dias:6},
+  {nome:"Treviso",dias:5},{nome:"Treze De Maio",dias:5},{nome:"Tubarao",dias:4},
+  {nome:"Turvo",dias:5},{nome:"Urussanga",dias:4}
+];
+
+function easter(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,
+    f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,
+    i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,
+    m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),
+    dy=((h+l-7*m+114)%31)+1;
+  return new Date(y,mo-1,dy);
+}
+function toKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+const hCache={};
+function holidays(y){
+  if(hCache[y])return hCache[y];
+  const e=easter(y);
+  const car=new Date(e);car.setDate(e.getDate()-47);
+  const carq=new Date(e);carq.setDate(e.getDate()-46);
+  const cc=new Date(e);cc.setDate(e.getDate()+60);
+  hCache[y]=new Set([
+    `${y}-01-01`,`${y}-04-21`,`${y}-05-01`,`${y}-09-07`,
+    `${y}-10-12`,`${y}-11-02`,`${y}-11-15`,`${y}-12-25`,
+    toKey(car),toKey(carq),toKey(cc)
+  ]);
+  return hCache[y];
+}
+function isWork(d){const w=d.getDay();return w!==0&&w!==6&&!holidays(d.getFullYear()).has(toKey(d))}
+function addWork(start,n){
+  const d=new Date(start);let a=0;
+  while(a<n){d.setDate(d.getDate()+1);if(isWork(d))a++;}
+  return d;
+}
+function fmtShort(d){
+  const ds=['dom','seg','ter','qua','qui','sex','sáb'];
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} (${ds[d.getDay()]})`;
+}
+function fmtFull(d){
+  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+function getToday(){const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())}
+
+let sortKey='dias',sortDir=1;
+
+function faixaBadge(d){
+  if(d===1)return`<span class="badge b">Expressa</span>`;
+  if(d<=3)return`<span class="badge g">Rápida</span>`;
+  if(d<=5)return`<span class="badge a">Normal</span>`;
+  return`<span class="badge r">Estendida</span>`;
+}
+function diasBadge(d){
+  if(d===1)return`<span class="badge b">1 dia</span>`;
+  if(d<=3)return`<span class="badge g">${d} dias</span>`;
+  if(d<=5)return`<span class="badge a">${d} dias</span>`;
+  return`<span class="badge r">${d} dias</span>`;
+}
+function barColor(d){
+  if(d===1)return'#378ADD';
+  if(d<=3)return'#639922';
+  if(d<=5)return'#EF9F27';
+  return'#E24B4A';
+}
+
+function toggleSort(k){
+  if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1;}
+  document.querySelectorAll('[id^=sort-]').forEach(el=>el.textContent='');
+  const el=document.getElementById('sort-'+k);
+  if(el)el.textContent=sortDir===1?'▲':'▼';
+  render();
+}
+
+function getSendDate(){
+  const v=document.getElementById('inp-date').value;
+  if(!v)return getToday();
+  const[y,m,d]=v.split('-').map(Number);
+  return new Date(y,m-1,d);
+}
+
+function refresh(){render();}
+
+function render(){
+  const search=document.getElementById('inp-search').value.toLowerCase();
+  const filterDias=parseInt(document.getElementById('sel-dias').value)||0;
+  const sortSel=document.getElementById('sel-sort').value;
+  const sendDate=getSendDate();
+
+  let data=CITIES.map(c=>{
+    const deadline=addWork(sendDate,c.dias);
+    return{...c,deadline};
+  });
+
+  if(search)data=data.filter(c=>c.nome.toLowerCase().includes(search));
+  if(filterDias===1)data=data.filter(c=>c.dias===1);
+  else if(filterDias>0)data=data.filter(c=>c.dias<=filterDias);
+
+  const sortMap={
+    'dias-asc':(a,b)=>a.dias-b.dias,
+    'dias-desc':(a,b)=>b.dias-a.dias,
+    'nome-asc':(a,b)=>a.nome.localeCompare(b.nome),
+    'nome-desc':(a,b)=>b.nome.localeCompare(a.nome),
+    'data-asc':(a,b)=>a.deadline-b.deadline
+  };
+  data.sort(sortMap[sortSel]||sortMap['dias-asc']);
+
+  document.getElementById('ct').textContent=`${data.length} cidade${data.length!==1?'s':''}`;
+
+  const maxDias=7;
+  const tbody=document.getElementById('tbody');
+  if(data.length===0){
+    tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--color-text-tertiary)"><i class="ti ti-search-off" aria-hidden="true" style="display:block;font-size:22px;margin-bottom:6px"></i>Nenhuma cidade encontrada</td></tr>';
+    return;
+  }
+  tbody.innerHTML=data.map(c=>{
+    const pct=Math.round((c.dias/maxDias)*100);
+    const hlTag=!isWork(c.deadline)?'<span style="font-size:10px;background:#FAEEDA;color:#854F0B;padding:1px 5px;border-radius:3px;margin-left:4px">feriado</span>':'';
+    return`<tr>
+      <td><span style="font-weight:500">${c.nome}</span><br><span style="font-size:10px;color:var(--color-text-tertiary)">SC</span></td>
+      <td style="text-align:center">${diasBadge(c.dias)}</td>
+      <td class="date-info">${fmtShort(c.deadline)}${hlTag}</td>
+      <td style="text-align:center">${faixaBadge(c.dias)}</td>
+      <td style="text-align:center"><span style="font-size:13px;font-weight:500;color:${barColor(c.dias)}">${c.dias}d</span></td>
+      <td>
+        <div style="font-size:10px;color:var(--color-text-tertiary);margin-bottom:3px">${pct}% do máx.</div>
+        <div class="bar-w"><div class="bar-f" style="width:${pct}%;background:${barColor(c.dias)}"></div></div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function updateSummary(){
+  const sendDate=getSendDate();
+  document.getElementById('s1').textContent=CITIES.filter(c=>c.dias===1).length;
+  document.getElementById('s3').textContent=CITIES.filter(c=>c.dias<=3).length;
+  document.getElementById('s5').textContent=CITIES.filter(c=>c.dias>=4&&c.dias<=5).length;
+  document.getElementById('s7').textContent=CITIES.filter(c=>c.dias>=6).length;
+  const next=CITIES.map(c=>({...c,d:addWork(sendDate,c.dias)})).sort((a,b)=>a.d-b.d)[0];
+  if(next){
+    document.getElementById('snext').textContent=fmtShort(next.d);
+    document.getElementById('snext-city').textContent=next.nome;
+  }
+}
+
+(function init(){
+  const today=getToday();
+  const dw=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+  document.getElementById('date-info').textContent=
+    `Hoje: ${dw[today.getDay()]}, ${fmtFull(today)} · contagem apenas em dias úteis (seg–sex)`;
+  document.getElementById('inp-date').value=toKey(today);
+  updateSummary();
+  render();
+})();
+</script>
